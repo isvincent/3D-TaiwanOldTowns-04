@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>小鳥視角・臺灣百鎮 3D 時光導覽</title>
+  <meta name="description" content="以 Three.js 即時 3D 場景，飛進臺灣一百個老城鎮，跟著八段旁白看見各地從開墾、信仰、產業到今日的發展歷史。">
+  <meta name="theme-color" content="#0f2233">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="臺灣百鎮3D">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+  <script src="vendor/gsap.min.js" defer></script>
+  <script src="vendor/tone.js" defer></script>
+</head>
+<body>
+  <div id="loader"><div class="ld-box"><div class="ld-bird"></div><p>正在搭建臺灣島…</p><div class="ld-bar"><i id="ldbar"></i></div></div></div>
+  <canvas id="gl" aria-label="臺灣 3D 場景"></canvas>
+  <div id="labels"></div>
+
+  <!-- 頂部 -->
+  <header id="top">
+    <button id="back" class="pill hidden" aria-label="回到全島">‹ 全島</button>
+    <h1 id="title"><span class="t1">小鳥視角</span><span class="t2">臺灣百鎮</span></h1>
+    <div id="toolbar">
+      <button class="ic" id="btnAudio" title="配樂與音效" aria-label="配樂與音效">♪</button>
+      <button class="ic" id="btnVoice" title="語音旁白" aria-label="語音旁白">🗣</button>
+      <button class="ic" id="btnPanel" title="面板" aria-label="開關面板">☰</button>
+      <button class="ic" id="btnHelp" title="操作說明" aria-label="操作說明">?</button>
+    </div>
+  </header>
+
+  <!-- 全島：左側清單 -->
+  <aside id="side" class="panel">
+    <p class="lead">一百個地方，各有八段歷史。選一個地點飛進去，場景會隨年代長出廟宇、街屋與產業。</p>
+    <input id="search" type="search" placeholder="搜尋地名、縣市或關鍵字（如：茶、礦、媽祖）" aria-label="搜尋">
+    <div id="tags" class="chips"></div>
+    <ol id="list"></ol>
+  </aside>
+
+  <!-- 全島：底部 -->
+  <section id="dock" class="panel">
+    <div id="regions" class="chips"></div>
+    <div class="dock-row">
+      <button id="islandPlay" class="play" aria-label="全島自動導覽">▶</button>
+      <div id="card">
+        <div class="card-head"><b id="cName">全島巡禮</b><span id="cMeta">按 ▶ 依序飛過每一站，或點地圖上的地名。</span></div>
+        <p id="cIntro"></p>
+      </div>
+      <img id="cPoster" alt="" class="hidden">
+      <button id="cEnter" class="pill accent hidden">飛進去 ›</button>
+    </div>
+  </section>
+
+  <!-- 城鎮：右側面板 -->
+  <aside id="right" class="panel hidden">
+    <nav class="tabs"><button data-tab="ctl" class="on">控制台</button><button data-tab="vid">原片</button><button data-tab="ppl">人物</button><button data-tab="txt">逐字稿</button></nav>
+    <div class="tab on" id="tab-ctl">
+      <div class="gauges">
+        <figure><svg viewBox="0 0 100 100" id="gAlt"></svg><figcaption>飛行高度</figcaption></figure>
+        <figure><svg viewBox="0 0 100 100" id="gHead"></svg><figcaption>航向</figcaption></figure>
+        <figure><svg viewBox="0 0 100 100" id="gSun"></svg><figcaption>日照</figcaption></figure>
+      </div>
+      <label class="sl">日照時刻 <output id="oHour">10:00</output><input type="range" id="sHour" min="5" max="21" step="0.25" value="10"></label>
+      <label class="sl">物件運轉速度 <output id="oSpeed">1.0×</output><input type="range" id="sSpeed" min="0" max="3" step="0.1" value="1"></label>
+      <label class="sl">風速 <output id="oWind">30%</output><input type="range" id="sWind" min="0" max="1" step="0.05" value="0.3"></label>
+      <label class="sl">爐火／營火 <output id="oFire">100%</output><input type="range" id="sFire" min="0" max="1.5" step="0.05" value="1"></label>
+      <label class="ck"><input type="checkbox" id="cGrow" checked> 地標隨年代逐一出現</label>
+      <label class="ck"><input type="checkbox" id="cNext"> 播完自動飛往下一站</label>
+      <label class="ck"><input type="checkbox" id="cTags" checked> 顯示地標名稱</label>
+    </div>
+    <div class="tab" id="tab-vid">
+      <video id="video" controls playsinline preload="none"></video>
+      <p class="hint">原片為 9:16 直式導覽短片（已壓縮為 540×960，適合上傳 GitHub）。</p>
+    </div>
+    <div class="tab" id="tab-ppl"><p class="hint">點人物名稱，鏡頭會飛過去，人物會跳起來和你打招呼。也可直接在場景中點擊任何行人。</p><div id="ppl"></div></div>
+    <div class="tab" id="tab-txt"><ol id="txt"></ol></div>
+  </aside>
+
+  <!-- 城鎮：底部時間軸 -->
+  <section id="timeline" class="panel hidden">
+    <div class="tl-row">
+      <button id="tPlay" class="play" aria-label="自動導覽">▶</button>
+      <div class="tl-text"><b id="tHead"></b><p id="tLine"></p></div>
+      <div class="tl-nav"><button id="tPrev" class="ic" aria-label="上一幕">‹</button><button id="tNext" class="ic" aria-label="下一幕">›</button></div>
+    </div>
+    <ol id="acts"></ol>
+  </section>
+
+  <!-- 右側鏡頭控制 -->
+  <div id="camctl">
+    <button class="ic" id="cHome" title="回到全景" aria-label="回到全景">⌂</button>
+    <button class="ic" id="cIn" title="放大" aria-label="放大">＋</button>
+    <button class="ic" id="cOut" title="縮小" aria-label="縮小">－</button>
+    <button class="ic" id="cRot" title="自動環繞" aria-label="自動環繞">⟳</button>
+    <button class="ic" id="cLab" title="地名標籤" aria-label="地名標籤">🏷</button>
+  </div>
+
+  <div id="help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpT">
+    <div class="modal-box">
+      <h2 id="helpT">操作說明</h2>
+      <ul>
+        <li><b>桌面</b>：左鍵拖曳旋轉、右鍵拖曳平移、滾輪縮放。</li>
+        <li><b>手機</b>：單指旋轉、雙指縮放與平移。</li>
+        <li><b>⌂</b> 回到全景；<b>＋／－</b> 縮放；<b>⟳</b> 自動環繞。</li>
+        <li><b>▶</b> 自動導覽：全島依序巡禮；進入城鎮後依八幕旁白自動飛行。</li>
+        <li><b>‹ ›</b> 或鍵盤 ← → 手動切換場景；空白鍵播放／暫停；H 回全景。</li>
+        <li>點擊<b>行人</b>會互動說話，點擊<b>地標</b>會飛過去；船、火車、水車、風車、天燈都在運轉。</li>
+        <li>♪ 開啟 Tone.js 即時配樂；🗣 開啟語音旁白（瀏覽器語音合成）。</li>
+      </ul>
+      <p class="hint">史實內容取自「影片內容說明彙編」逐字稿；3D 場景為依旁白關鍵字程序生成的示意重建，人物為泛稱角色。</p>
+      <button class="pill accent" id="helpClose">開始探索</button>
+    </div>
+  </div>
+  <div id="toast" class="hidden"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
